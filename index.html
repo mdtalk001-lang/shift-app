@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#09090B">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Shift">
+  <title>Shift</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>Shift</span>
+      </div>
+      <button id="syncPill" class="sync-pill" data-state="local" type="button" title="Google Sheets sync status">
+        <span class="sync-dot"></span>
+        <span id="syncPillLabel">Local</span>
+      </button>
+    </header>
+
+    <main class="main">
+      <!-- TAB 1: CLOCK -->
+      <section id="view-clock" class="view active" aria-label="Clock in and out">
+        <div>
+          <p class="section-label">Employer</p>
+          <div class="employer-grid" id="clockEmployerGrid">
+            <button type="button" class="employer-card selected" data-employer="dr_jad">
+              <span class="emp-row">
+                <span class="emp-dot dr_jad"></span>
+                <span class="emp-name">Dr. Jad</span>
+              </span>
+              <span class="emp-meta tabular" id="cardMetaJad">$35/hr · No break</span>
+            </button>
+            <button type="button" class="employer-card" data-employer="sante_alliance">
+              <span class="emp-row">
+                <span class="emp-dot sante_alliance"></span>
+                <span class="emp-name">Sante Alliance</span>
+              </span>
+              <span class="emp-meta tabular" id="cardMetaSante">$23/hr · 1h (30m pd)</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="clock-hero">
+          <div id="clockStatus" class="clock-status">
+            <span class="live-indicator"></span>
+            <span id="clockStatusText">Off the clock</span>
+          </div>
+
+          <p id="timerReadout" class="timer-readout tabular">00:00:00</p>
+          <div id="timerSub" class="timer-sub tabular">Select an employer and clock in</div>
+          <div id="breakLiveBanner" class="break-live-banner tabular hidden"></div>
+
+          <div class="btn-stack" id="clockIdleActions">
+            <button id="btnClockIn" type="button" class="btn btn-primary">Clock In</button>
+            <button id="btnAddManualClock" type="button" class="btn btn-ghost">+ Log Shift Manually</button>
+          </div>
+
+          <div class="btn-stack hidden" id="clockActiveActions">
+            <button id="btnClockOut" type="button" class="btn btn-danger-solid">Clock Out</button>
+            <div class="btn-row">
+              <button id="btnBreakToggle" type="button" class="btn btn-secondary">Start Break</button>
+              <button id="btnCancelShift" type="button" class="btn btn-ghost" style="max-width: 112px;">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="list-header">
+            <p class="section-label" style="margin-bottom:0;">Recent Shifts</p>
+            <button id="btnViewAllShifts" type="button" class="link-btn">View all</button>
+          </div>
+          <div id="recentShiftList" class="shift-list"></div>
+        </div>
+      </section>
+
+      <!-- TAB 2: SHIFTS -->
+      <section id="view-shifts" class="view" aria-label="Shift history">
+        <div class="filter-bar">
+          <div class="pill-group" id="periodFilterGroup">
+            <button type="button" class="pill active" data-period="week">This Week</button>
+            <button type="button" class="pill" data-period="biweekly">Bi-Weekly</button>
+            <button type="button" class="pill" data-period="month">Month</button>
+            <button type="button" class="pill" data-period="all">All</button>
+          </div>
+          <div class="pill-group" id="employerFilterGroup">
+            <button type="button" class="pill active" data-emp="all">All Employers</button>
+            <button type="button" class="pill" data-emp="dr_jad">Dr. Jad</button>
+            <button type="button" class="pill" data-emp="sante_alliance">Sante Alliance</button>
+          </div>
+        </div>
+
+        <div class="summary-card">
+          <div class="summary-grid">
+            <div>
+              <div class="metric-label">Paid Hours</div>
+              <div id="sumHours" class="metric-val tabular">0.00h</div>
+            </div>
+            <div>
+              <div class="metric-label">Total Pay</div>
+              <div id="sumPay" class="metric-val tabular">$0.00</div>
+            </div>
+          </div>
+          <div id="sumSplit" class="summary-split tabular hidden"></div>
+        </div>
+
+        <div class="shifts-actions">
+          <button id="btnAddShift" type="button" class="btn btn-primary" style="height:42px; font-size:14px;">+ Add Shift</button>
+          <button id="btnExportCsvQuick" type="button" class="btn btn-secondary" style="height:42px; width:auto; padding:0 16px; font-size:13.5px;">CSV</button>
+        </div>
+
+        <div id="allShiftList" class="shift-list"></div>
+      </section>
+
+      <!-- TAB 3: SETTINGS -->
+      <section id="view-settings" class="view" aria-label="Settings">
+        <div class="settings-group">
+          <div class="settings-title">
+            <span class="emp-dot dr_jad"></span>
+            <span>Dr. Jad</span>
+          </div>
+          <div class="field-row-3">
+            <div class="field">
+              <label for="setJadRate">Rate ($/hr)</label>
+              <input id="setJadRate" type="number" step="0.25" min="0" inputmode="decimal">
+            </div>
+            <div class="field">
+              <label for="setJadBreakTotal">Break (min)</label>
+              <input id="setJadBreakTotal" type="number" step="5" min="0" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label for="setJadBreakPaid">Paid (min)</label>
+              <input id="setJadBreakPaid" type="number" step="5" min="0" inputmode="numeric">
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="settings-title">
+            <span class="emp-dot sante_alliance"></span>
+            <span>Sante Alliance Health Medical Clinic</span>
+          </div>
+          <div class="field-row-3">
+            <div class="field">
+              <label for="setSanteRate">Rate ($/hr)</label>
+              <input id="setSanteRate" type="number" step="0.25" min="0" inputmode="decimal">
+            </div>
+            <div class="field">
+              <label for="setSanteBreakTotal">Break (min)</label>
+              <input id="setSanteBreakTotal" type="number" step="5" min="0" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label for="setSanteBreakPaid">Paid (min)</label>
+              <input id="setSanteBreakPaid" type="number" step="5" min="0" inputmode="numeric">
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="setOtMult">Default Overtime Rate</label>
+              <input id="setOtMult" type="number" step="0.1" min="1" inputmode="decimal">
+            </div>
+            <div class="field">
+              <label for="setBiweeklyAnchor">Bi-Weekly Start Date</label>
+              <input id="setBiweeklyAnchor" type="date">
+            </div>
+          </div>
+
+          <button id="btnSaveDefaults" type="button" class="btn btn-secondary" style="height:42px; font-size:14px;">Save Defaults</button>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-title">Google Sheets Live Sync</div>
+          <p class="helper-text" style="margin:0;">
+            Every shift you add, edit, or delete updates your Google Sheet automatically in real time while keeping an offline copy on your iPhone.
+          </p>
+
+          <div class="field">
+            <label for="setSheetUrl">Google Apps Script Web App URL</label>
+            <input id="setSheetUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off" spellcheck="false">
+          </div>
+
+          <div class="field">
+            <label for="setSheetKey">Optional Secret Key (leave blank if unused)</label>
+            <input id="setSheetKey" type="password" placeholder="Optional passphrase" autocomplete="off">
+          </div>
+
+          <div class="toggle-row">
+            <div>
+              <div style="font-size:13.5px; font-weight:500;">Live auto-sync on every change</div>
+              <div class="helper-text">Updates Google Sheets whenever you add or edit a shift</div>
+            </div>
+            <label class="switch">
+              <input id="setAutoSync" type="checkbox" checked>
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="btn-row">
+            <button id="btnSyncPush" type="button" class="btn btn-primary" style="height:42px; font-size:13.5px;">Save &amp; Sync Now</button>
+            <button id="btnSyncPull" type="button" class="btn btn-secondary" style="height:42px; font-size:13.5px;">Pull from Sheet</button>
+          </div>
+
+          <details class="guide">
+            <summary>2-minute Google Sheets Setup Guide</summary>
+            <ol class="guide-steps">
+              <li>Create a new Google Sheet in your Google Drive (e.g. <strong>Shift Tracker</strong>).</li>
+              <li>Click <strong>Extensions → Apps Script</strong>.</li>
+              <li>Replace the default code with the script below and click <strong>Save</strong>.</li>
+              <li>Click <strong>Deploy → New deployment</strong> → select <strong>Web app</strong>.</li>
+              <li>Set <strong>Execute as: Me</strong> and <strong>Who has access: Anyone</strong>, then click <strong>Deploy</strong>.</li>
+              <li>Copy the Web App URL and paste it above.</li>
+            </ol>
+            <button id="btnCopyAppsScript" type="button" class="btn btn-secondary" style="height:38px; font-size:13px;">Copy Apps Script Code</button>
+          </details>
+        </div>
+
+        <div class="settings-group">
+          <div class="settings-title">Backup &amp; Export</div>
+          <div class="btn-row">
+            <button id="btnExportCsv" type="button" class="btn btn-secondary" style="height:42px; font-size:13.5px;">Export CSV</button>
+            <button id="btnExportJson" type="button" class="btn btn-secondary" style="height:42px; font-size:13.5px;">Backup JSON</button>
+          </div>
+          <div class="btn-row">
+            <button id="btnImportJson" type="button" class="btn btn-ghost" style="height:42px; font-size:13.5px;">Restore JSON</button>
+            <input id="importJsonInput" type="file" accept=".json,application/json" class="hidden">
+            <button id="btnClearLocal" type="button" class="btn btn-danger-ghost" style="height:42px; font-size:13.5px;">Clear Local</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <div class="bottom-nav-inner">
+        <button type="button" class="nav-btn active" data-tab="clock">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>
+          <span>Clock</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="shifts">
+          <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+          <span>Shifts</span>
+        </button>
+        <button type="button" class="nav-btn" data-tab="settings">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Settings</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Shift Add / Clock-Out / Edit Bottom Sheet -->
+  <div id="shiftModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <form id="shiftForm" class="sheet" novalidate>
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <h2 id="sheetTitle" class="sheet-title">Add Shift</h2>
+        <button type="button" id="btnCloseModal" class="icon-close" aria-label="Close">&times;</button>
+      </div>
+
+      <!-- Employer Selector -->
+      <div class="field">
+        <label>Employer</label>
+        <div class="employer-grid" id="modalEmployerGrid">
+          <button type="button" class="employer-card" data-employer="dr_jad">
+            <span class="emp-row">
+              <span class="emp-dot dr_jad"></span>
+              <span class="emp-name">Dr. Jad</span>
+            </span>
+            <span class="emp-meta tabular" id="modalMetaJad">$35/hr</span>
+          </button>
+          <button type="button" class="employer-card" data-employer="sante_alliance">
+            <span class="emp-row">
+              <span class="emp-dot sante_alliance"></span>
+              <span class="emp-name">Sante Alliance</span>
+            </span>
+            <span class="emp-meta tabular" id="modalMetaSante">$23/hr</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Date & Rate -->
+      <div class="field-row">
+        <div class="field">
+          <label for="fDate">Date</label>
+          <input id="fDate" type="date" required>
+        </div>
+        <div class="field">
+          <label for="fRate">Rate ($/hr)</label>
+          <input id="fRate" type="number" step="0.25" min="0" inputmode="decimal" required>
+        </div>
+      </div>
+
+      <!-- Clock In / Clock Out -->
+      <div class="field-row">
+        <div class="field">
+          <label for="fStart">Clock In</label>
+          <input id="fStart" type="time" required>
+        </div>
+        <div class="field">
+          <label for="fEnd">Clock Out <span id="overnightBadge" class="helper-text hidden">(+1 day)</span></label>
+          <input id="fEnd" type="time" required>
+        </div>
+      </div>
+
+      <!-- Break Options -->
+      <div class="field">
+        <label>Break <span id="breakDeductionHint" class="helper-text" style="margin-left:4px;"></span></label>
+        <div class="chip-row" id="breakPresetRow">
+          <button type="button" class="chip" data-break="none">No Break</button>
+          <button type="button" class="chip" data-break="std60">1h (30m paid)</button>
+          <button type="button" class="chip" data-break="unpaid30">30m Unpaid</button>
+          <button type="button" class="chip" data-break="custom">Custom</button>
+        </div>
+      </div>
+
+      <div id="customBreakFields" class="field-row hidden">
+        <div class="field">
+          <label for="fBreakTotal">Total Break (min)</label>
+          <input id="fBreakTotal" type="number" min="0" step="1" inputmode="numeric" value="0">
+        </div>
+        <div class="field">
+          <label for="fBreakPaid">Paid Break (min)</label>
+          <input id="fBreakPaid" type="number" min="0" step="1" inputmode="numeric" value="0">
+        </div>
+      </div>
+
+      <!-- Overtime Option -->
+      <div class="field">
+        <label>Worked Overtime?</label>
+        <div class="segmented" id="otToggleGroup">
+          <button type="button" class="seg-btn active" data-ot="no">No</button>
+          <button type="button" class="seg-btn" data-ot="yes">Yes</button>
+        </div>
+      </div>
+
+      <div id="overtimeFields" class="hidden" style="display:flex; flex-direction:column; gap:10px;">
+        <div class="field-row">
+          <div class="field">
+            <label for="fOtHours">Overtime Hours</label>
+            <input id="fOtHours" type="number" step="0.25" min="0" inputmode="decimal" value="0">
+          </div>
+          <div class="field">
+            <label for="fOtMult">Multiplier (e.g. 1.5x)</label>
+            <input id="fOtMult" type="number" step="0.1" min="1" inputmode="decimal" value="1.5">
+          </div>
+        </div>
+        <div class="chip-row" id="otQuickChips">
+          <button type="button" class="chip" data-ot-fill="over8">Hours &gt; 8h</button>
+          <button type="button" class="chip" data-ot-fill="0.5">+0.5h</button>
+          <button type="button" class="chip" data-ot-fill="1">+1h</button>
+          <button type="button" class="chip" data-ot-fill="all">Full Shift OT</button>
+        </div>
+      </div>
+
+      <!-- Note -->
+      <div class="field">
+        <label for="fNote">Note (optional)</label>
+        <input id="fNote" type="text" placeholder="e.g., Skipped lunch, stayed late" maxlength="140">
+      </div>
+
+      <!-- Live Summary Preview -->
+      <div class="preview-box">
+        <div class="preview-breakdown tabular" id="previewBreakdown">
+          <span>Paid: 0.00h</span>
+        </div>
+        <div class="preview-total tabular" id="previewTotal">$0.00</div>
+      </div>
+
+      <div class="btn-stack" style="margin-top:4px;">
+        <button type="submit" id="btnSaveShift" class="btn btn-primary">Save Shift</button>
+        <button type="button" id="btnDeleteShift" class="btn btn-danger-ghost hidden">Delete Shift</button>
+      </div>
+    </form>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
